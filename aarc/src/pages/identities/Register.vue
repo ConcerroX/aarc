@@ -8,6 +8,7 @@ import { useIdentitiesRoutesJump } from './routes/routesJump';
 import { canRegister } from './models/utils';
 import Notice from '@/components/common/Notice.vue';
 import Turnstile from '@/components/common/Turnstile.vue';
+import { hideLocalAuth } from '@/app/envConfig';
 
 const userName = ref<string>("");
 const password = ref<string>("");
@@ -94,7 +95,11 @@ onMounted(async()=>{
     <div>
         <h1>注册</h1>
     </div>
-    <div v-if="!registerAllowed" class="registerClosed">
+    <div v-if="hideLocalAuth" style="text-align: center; margin-top: 30px;">
+        <p>本站点已关闭本地注册，请使用主应用账号登录。</p>
+        <button @click="loginRouteJump(false)" class="confirm">去登录</button>
+    </div>
+    <div v-else-if="!registerAllowed" class="registerClosed">
         暂不开放注册
     </div>
     <div v-else>

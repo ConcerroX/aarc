@@ -26,6 +26,8 @@ namespace AARC.WebApi.Services.App
             services.AddSerilog(config, env);
             services.AddJwtService(config);
             services.AddScoped<JwtTokenService>();
+            services.Configure<OidcAuthOptions>(config.GetSection("OidcAuth"));
+            services.AddSingleton<OidcAuthService>();
             services.AddProxies();
             services.AddControllers(options =>
             {
