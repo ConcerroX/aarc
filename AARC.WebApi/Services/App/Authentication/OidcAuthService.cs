@@ -4,6 +4,7 @@ using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -79,6 +80,7 @@ namespace AARC.WebApi.Services.App.Authentication
 
         /// <summary>
         /// 用 Authorization Code 向 IdP 换取 token，并校验返回的 id_token。
+        /// id_token 通常只含 sub/iss 等最小 claim，name/email 需另行调用 userinfo 端点补齐。
         /// </summary>
         public async Task<OidcLoginResult> ExchangeCodeAsync(
             string code,
@@ -116,12 +118,31 @@ namespace AARC.WebApi.Services.App.Authentication
                 throw new RqEx("OIDC 响应缺少 id_token");
 
             var principal = await ValidateIdTokenAsync(tokenResponse.IdToken, nonce, ct);
-            return new OidcLoginResult(principal, tokenResponse.IdToken, tokenResponse.AccessToken, tokenResponse.RefreshToken);
+
+            var subjectId = principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                ?? throw new RqEx("OIDC token 缺少 sub claim");
+            var issuer = principal.FindFirstValue(JwtRegisteredClaimNames.Iss)
+                ?? throw new RqEx("OIDC token 缺少 iss claim");
+
+            var name = principal.FindFirstValue("name");
+            var email = principal.FindFirstValue("email");
+
+            if ((string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email))
+                && !string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
+            {
+                var (uiName, uiEmail) = await FetchUserInfoAsync(
+                    config.UserInfoEndpoint, tokenResponse.AccessToken!, ct);
+                if (string.IsNullOrWhiteSpace(name)) name = uiName;
+                if (string.IsNullOrWhiteSpace(email)) email = uiEmail;
+            }
+
+            return new OidcLoginResult(
+                subjectId, issuer, name, email,
+                tokenResponse.IdToken, tokenResponse.AccessToken, tokenResponse.RefreshToken);
         }
 
         /// <summary>
         /// 直接校验一个 IdP 签发的 id_token。
-        /// 通常在 ExchangeCodeAsync 内部调用；如果你从主应用直接拿到 id_token，也可以单独使用。
         /// </summary>
         public async Task<ClaimsPrincipal> ValidateIdTokenAsync(
             string idToken,
@@ -145,7 +166,12 @@ namespace AARC.WebApi.Services.App.Authentication
                 RoleClaimType = "role"
             };
 
-            var handler = new JwtSecurityTokenHandler();
+            // .NET 默认会把 JWT 的 sub 映射成 ClaimTypes.NameIdentifier 等长 URI，
+            // 这里清空该实例的入站映射以保留原始 claim 名（sub/iss/name/email），否则取不到 sub。
+            var handler = new JwtSecurityTokenHandler
+            {
+                InboundClaimTypeMap = new Dictionary<string, string>()
+            };
             var principal = handler.ValidateToken(idToken, validationParameters, out _);
 
             if (!string.IsNullOrWhiteSpace(nonce))
@@ -156,6 +182,34 @@ namespace AARC.WebApi.Services.App.Authentication
             }
 
             return principal;
+        }
+
+        private async Task<(string? name, string? email)> FetchUserInfoAsync(
+            string? userInfoEndpoint,
+            string accessToken,
+            CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(userInfoEndpoint))
+                return (null, null);
+
+            using var http = _httpFactory.CreateClient();
+            var request = new HttpRequestMessage(HttpMethod.Get, userInfoEndpoint);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+            var response = await http.SendAsync(request, ct);
+            var json = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
+                return (null, null);
+
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            string? Get(string key) =>
+                root.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String
+                    ? v.GetString()
+                    : null;
+
+            return (Get("name") ?? Get("preferred_username") ?? Get("username"), Get("email"));
         }
 
         private void EnsureEnabled()
@@ -189,36 +243,34 @@ namespace AARC.WebApi.Services.App.Authentication
     /// </summary>
     public sealed class OidcLoginResult
     {
-        public ClaimsPrincipal Principal { get; }
+        /// <summary>外部用户唯一标识（OIDC 的 sub claim）</summary>
+        public string SubjectId { get; }
+        /// <summary>IdP 的 Issuer（OIDC 的 iss claim）</summary>
+        public string Issuer { get; }
+        /// <summary>显示名（来自 id_token 或 userinfo 的 name）</summary>
+        public string? Name { get; }
+        /// <summary>邮箱（来自 id_token 或 userinfo 的 email）</summary>
+        public string? Email { get; }
         public string IdToken { get; }
         public string? AccessToken { get; }
         public string? RefreshToken { get; }
 
         public OidcLoginResult(
-            ClaimsPrincipal principal,
+            string subjectId,
+            string issuer,
+            string? name,
+            string? email,
             string idToken,
             string? accessToken,
             string? refreshToken)
         {
-            Principal = principal;
+            SubjectId = subjectId;
+            Issuer = issuer;
+            Name = name;
+            Email = email;
             IdToken = idToken;
             AccessToken = accessToken;
             RefreshToken = refreshToken;
         }
-
-        /// <summary>
-        /// 外部用户唯一标识（对应 OIDC 的 sub claim）
-        /// </summary>
-        public string SubjectId => Principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
-            ?? throw new RqEx("OIDC token 缺少 sub claim");
-
-        /// <summary>
-        /// IdP 的 Issuer
-        /// </summary>
-        public string Issuer => Principal.FindFirstValue(JwtRegisteredClaimNames.Iss)
-            ?? throw new RqEx("OIDC token 缺少 iss claim");
-
-        public string? Name => Principal.FindFirstValue("name");
-        public string? Email => Principal.FindFirstValue("email");
     }
 }
