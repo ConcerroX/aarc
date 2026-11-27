@@ -100,7 +100,7 @@ namespace AARC.WebApi.Repos.Identities
                 Name = name,
                 Password = UserPwdEncryption.Encrypt(randomPassword),
                 Email = email,
-                Type = UserType.Tourist,
+                Type = UserType.Member,
                 ExternalSubjectId = externalSubjectId,
                 ExternalIssuer = externalIssuer
             };
