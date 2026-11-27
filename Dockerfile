@@ -1,5 +1,5 @@
 # 阶段一：后端构建
-FROM mcr.azure.cn/dotnet/sdk:10.0 AS backend-build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend-build
 WORKDIR /src
 
 # 复制解决方案和项目文件
@@ -17,7 +17,7 @@ RUN dotnet build AARC.WebApi/AARC.WebApi.csproj -c Release -o /app/build
 RUN dotnet publish AARC.WebApi/AARC.WebApi.csproj -c Release -o /app/publish
 
 # 阶段二：生成 API TypeScript 客户端
-FROM mcr.azure.cn/dotnet/sdk:10.0 AS api-gen
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api-gen
 WORKDIR /src
 
 # 安装 curl（用于测试服务就绪和发送请求）
@@ -37,14 +37,14 @@ RUN chmod +x gen-ts-client.sh
 RUN ./gen-ts-client.sh --dll --here
 
 # 阶段三：前端构建
-FROM mcr.azure.cn/azurelinux/base/nodejs:24 AS frontend-build
+FROM mcr.microsoft.com/azurelinux/base/nodejs:24 AS frontend-build
 WORKDIR /web
 
 # 复制前端依赖文件
 COPY aarc/package.json aarc/pnpm-lock.yaml* aarc/.npmrc aarc/pnpm-workspace.yaml ./
 
 # 安装 pnpm 并安装依赖
-RUN npm install -g pnpm --registry=https://registry.npmmirror.com
+RUN npm install -g pnpm
 RUN pnpm install --frozen-lockfile
 
 # 复制前端源码
@@ -57,7 +57,7 @@ ENV CI=true
 RUN pnpm build-here
 
 # 阶段四：运行
-FROM mcr.azure.cn/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 # 复制后端发布文件

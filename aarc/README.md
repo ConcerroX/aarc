@@ -8,9 +8,9 @@
 1. 确保本地安装了`node.js`尽可能新的稳定版本
 2. 安装 pnpm（如果尚未安装）：
    ```bash
-   npm install -g pnpm --registry=https://registry.npmmirror.com
+   npm install -g pnpm
    ```
-3. 在本目录打开命令行，运行`pnpm install`，pnpm会自动使用国内镜像源
+3. 在本目录打开命令行，运行`pnpm install`
 
 ### 不自己启动后端（无需安装dotnet）
 
