@@ -109,6 +109,7 @@ watch(() => {
         name: l.name,
         nameSub: l.nameSub,
         width: l.width,
+        turnRadius: l.turnRadius,
         style: l.style,
         ptNameSize: l.ptNameSize,
         ptNameSnapSize: l.ptNameSnapSize,
