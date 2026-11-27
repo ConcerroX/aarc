@@ -11,7 +11,7 @@ import { RouterLink } from 'vue-router';
 import { useIdentitiesRoutesJump } from './routes/routesJump';
 import { loginExpireHrsDefault, useAuthLocalConfigStore } from '@/app/localConfig/authLocalConfig';
 import { useBrowserInfoStore } from '@/app/globalStores/browserInfo';
-import { oidcEnabled, oidcAuthority, hideLocalAuth, apiBaseUrl } from '@/app/envConfig';
+import { oidcEnabled, hideLocalAuth, apiBaseUrl } from '@/app/envConfig';
 
 interface F3SsoAudienceIssuerOptions {
     id: string;
@@ -157,7 +157,7 @@ onMounted(async()=>{
     </div>
     <div v-if="oidcEnabled" class="oidc-login">
         <button @click="oidcLogin" class="confirm">
-            使用 {{ oidcAuthority }} 账号登录
+            使用 Berry Live 登录
         </button>
     </div>
     <template v-if="!hideLocalAuth">
