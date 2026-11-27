@@ -83,6 +83,8 @@ export interface Line{
     colorPre?:ColorPreset
     group?:number
     width?:number
+    /** 每线自定义圆角半径（绝对值）；0/undefined 使用全局设置 */
+    turnRadius?:number
     ptNameSize?:number
     ptNameSnapSize?:number
     ptSize?:number

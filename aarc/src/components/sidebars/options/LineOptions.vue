@@ -224,6 +224,15 @@ onMounted(()=>{
         </td>
     </tr>
     <tr v-if="line.type===LineType.common">
+        <td>圆角</td>
+        <td class="viewableRange">
+            <input type="range" v-model.number="props.line.turnRadius"
+                min="0" max="60" step="1"/>
+            <input type="number" v-model.number.lazy="props.line.turnRadius" min="0"/>
+            <div class="smallNote">(0 使用全局设置)</div>
+        </td>
+    </tr>
+    <tr v-if="line.type===LineType.common">
         <td>样式</td>
         <td>
             <select v-model="props.line.style">

@@ -172,7 +172,10 @@ export const useConfigStore = defineStore('config', ()=>{
     function getTurnRadiusOf(line:Line|number, turnRel:WayRel|number, justify:'outer'|'middle'|'inner' = 'inner'){
         let lineWidthRatio = (typeof line == 'number' ? line : line.width) || 1
         let base = config.value.lineTurnAreaRadius;
-        if(typeof line !== 'number' && line.type===LineType.common)
+        // 线级自定义圆角半径优先（绝对值，不再按线宽缩放）
+        if(typeof line !== 'number' && line.turnRadius && line.turnRadius > 0)
+            base = line.turnRadius
+        else if(typeof line !== 'number' && line.type===LineType.common)
             base *= lineWidthRatio
         let radius:number
         if(justify==='middle'){
